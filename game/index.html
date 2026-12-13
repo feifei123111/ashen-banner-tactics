@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ashen Banner — a turn-based tactics campaign</title>
+<style>
+  :root {
+    --ink: #f3ead8; --dim: #c9bda3; --panel: #262019; --panel2: #322a20;
+    --line: #57492f; --gold: #ffd678; --red: #ff7a6b; --blue: #8fc3ff; --green: #9be15d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 700px at 50% -10%, #4a3a26 0%, #211a12 55%, #171208 100%);
+    color: var(--ink); font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 10px 12px 16px; user-select: none;
+  }
+  header { width: 1180px; max-width: 100%; display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; }
+  h1 { font-size: 27px; white-space: nowrap; letter-spacing: 2px; color: var(--gold); text-shadow: 0 2px 0 #5e430e; }
+  h1 .sub { font-size: 13px; letter-spacing: 1px; color: var(--dim); font-weight: 600; }
+  #chapter { font-size: 15px; white-space: nowrap; font-weight: 700; color: var(--ink); }
+  #objective { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+  header .spacer { flex: 1; }
+  .chip {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 12px; font-size: 13px; font-weight: 700; white-space: nowrap;
+  }
+  .chip b { color: var(--gold); }
+  button {
+    background: linear-gradient(#4c3f2a, #3a2f1f); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 13px;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+  button:disabled { opacity: 0.42; cursor: default; }
+  button.primary { background: linear-gradient(#8a6a24, #6e5416); border-color: #c9a13e; }
+  #turnbar {
+    width: 1180px; max-width: 100%; margin-top: 9px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  #turnbar .label { font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: var(--dim); }
+  .turn-chip {
+    display: flex; align-items: center; gap: 5px; padding: 2px 7px 2px 3px;
+    border-radius: 999px; border: 2px solid transparent; background: var(--panel2);
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .turn-chip .dot {
+    width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 10px; font-weight: 900; color: #20180c;
+  }
+  .turn-chip.hero { border-color: rgba(255,214,120,0.55); }
+  .turn-chip.enemy { border-color: rgba(224,82,82,0.55); }
+  .turn-chip.now { background: #f3ead8; color: #2a2013; box-shadow: 0 0 0 2px var(--gold); }
+  .turn-chip.done { opacity: 0.38; }
+  .turn-chip .hp { color: var(--dim); font-weight: 600; }
+  .turn-chip.now .hp { color: #6b5a3a; }
+  main { width: 1180px; max-width: 100%; display: flex; gap: 12px; margin-top: 10px; align-items: flex-start; }
+  #board-wrap {
+    position: relative; border: 3px solid var(--line); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.55); line-height: 0; flex: none;
+  }
+  canvas { width: 704px; height: 512px; }
+  #banner-flash {
+    position: absolute; inset: 0; display: none; place-items: center; pointer-events: none;
+    background: rgba(18,12,6,0.34);
+  }
+  #banner-flash span {
+    font-size: 44px; font-weight: 900; letter-spacing: 3px; color: var(--gold);
+    text-shadow: 0 3px 0 #5e430e, 0 6px 24px rgba(0,0,0,0.8);
+  }
+  aside { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  .card h2 { font-size: 11px; letter-spacing: 1.6px; color: var(--dim); margin-bottom: 6px; }
+  #unit-name { font-size: 19px; font-weight: 800; }
+  #unit-class { font-size: 12.5px; color: var(--dim); margin-bottom: 7px; }
+  .statgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .stat { background: var(--panel2); border-radius: 7px; padding: 4px 6px; text-align: center; }
+  .stat .k { font-size: 9.5px; letter-spacing: 1px; color: var(--dim); font-weight: 800; }
+  .stat .v { font-size: 16px; font-weight: 800; }
+  #unit-skill { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+  #unit-skill b { color: var(--gold); }
+  #forecast { display: none; border-color: #a33c30; }
+  #forecast .row { display: flex; justify-content: space-between; font-size: 14px; padding: 2px 0; }
+  #forecast .big { font-size: 21px; font-weight: 900; color: var(--red); }
+  #forecast .note { font-size: 12px; color: var(--dim); line-height: 1.4; margin-top: 4px; }
+  #actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  #actions button { padding: 10px 6px; font-size: 14px; }
+  #actions .wide { grid-column: span 2; }
+  #hint { font-size: 12.5px; color: var(--dim); line-height: 1.5; min-height: 37px; }
+  #hint b { color: var(--ink); }
+  #log { flex: 1; overflow-y: auto; font-size: 12.5px; line-height: 1.55; color: var(--dim); min-height: 74px; }
+  #log .good { color: var(--green); } #log .bad { color: var(--red); } #log .gold { color: var(--gold); }
+  footer { width: 1180px; max-width: 100%; margin-top: 9px; font-size: 12px; color: var(--dim); display: flex; gap: 14px; flex-wrap: wrap; }
+  footer b { color: var(--ink); }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(14,10,5,0.72); display: none;
+    place-items: center; z-index: 10;
+  }
+  .overlay.open { display: grid; }
+  .sheet {
+    width: 620px; max-width: 94vw; background: linear-gradient(#342a1d, #241c12);
+    border: 2px solid var(--line); border-radius: 16px; padding: 26px 32px; text-align: center;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.7);
+  }
+  .sheet h2 { font-size: 38px; letter-spacing: 3px; color: var(--gold); margin-bottom: 4px; }
+  .sheet .tag { color: var(--dim); font-size: 14px; margin-bottom: 16px; }
+  .sheet p { font-size: 14px; line-height: 1.65; color: var(--ink); text-align: left; margin-bottom: 10px; }
+  .sheet .row { display: flex; gap: 9px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .sheet button { font-size: 15px; padding: 10px 18px; }
+  .sheet .keys { font-size: 12.5px; color: var(--dim); text-align: left; line-height: 1.7; }
+  .sheet .keys b { color: var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ASHEN BANNER <span class="sub">turn-based tactics</span></h1>
+  <div>
+    <div id="chapter">Chapter I</div>
+    <div id="objective">Rout the enemy, or seize their War Banner</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="chip">Round <b id="round">1</b></div>
+  <div class="chip">Heroes <b id="heroes-left">5</b> · Foes <b id="foes-left">6</b></div>
+  <button id="btn-help" title="How to play (H)">? Help</button>
+  <button id="btn-sound" title="Toggle sound (M)">Sound on</button>
+  <button id="btn-restart" title="Restart chapter (R)">Restart</button>
+</header>
+
+<div id="turnbar"><span class="label">TURN ORDER</span><div id="turn-chips" style="display:contents"></div></div>
+
+<main>
+  <div id="board-wrap">
+    <canvas id="board" width="704" height="512"></canvas>
+    <div id="banner-flash"><span id="banner-text"></span></div>
+  </div>
+  <aside>
+    <section class="card" id="unit-card">
+      <h2 id="unit-side">ACTIVE UNIT</h2>
+      <div id="unit-name">—</div>
+      <div id="unit-class">—</div>
+      <div class="statgrid">
+        <div class="stat"><div class="k">HP</div><div class="v" id="st-hp">–</div></div>
+        <div class="stat"><div class="k">ATK</div><div class="v" id="st-atk">–</div></div>
+        <div class="stat"><div class="k">DEF</div><div class="v" id="st-def">–</div></div>
+        <div class="stat"><div class="k">SPD</div><div class="v" id="st-spd">–</div></div>
+        <div class="stat"><div class="k">MOVE</div><div class="v" id="st-mov">–</div></div>
+        <div class="stat"><div class="k">RANGE</div><div class="v" id="st-range">–</div></div>
+        <div class="stat"><div class="k">LEVEL</div><div class="v" id="st-level">–</div></div>
+        <div class="stat"><div class="k">XP</div><div class="v" id="st-xp">–</div></div>
+      </div>
+      <div id="unit-skill"></div>
+    </section>
+    <section class="card" id="forecast">
+      <h2>COMBAT FORECAST</h2>
+      <div class="row"><span id="fc-attacker">—</span><span class="big" id="fc-dmg">–</span></div>
+      <div class="row"><span>Hit chance</span><b id="fc-hit">–</b></div>
+      <div class="row"><span>Critical</span><b id="fc-crit">–</b></div>
+      <div class="row"><span>Counter</span><b id="fc-counter">–</b></div>
+      <div class="note" id="fc-note"></div>
+    </section>
+    <section class="card">
+      <div id="actions">
+        <button id="act-attack" class="primary">⚔ Attack <small>(1)</small></button>
+        <button id="act-skill">✦ Skill <small>(2)</small></button>
+        <button id="act-undo">↩ Undo move <small>(U)</small></button>
+        <button id="act-wait">⏳ Wait <small>(Space)</small></button>
+        <button id="act-danger" class="wide">⚠ Enemy danger zone <small>(T)</small></button>
+      </div>
+      <div id="hint" style="margin-top:8px"></div>
+    </section>
+    <section class="card" style="flex:1; display:flex; flex-direction:column">
+      <h2>BATTLE LOG</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <span><b>Mouse</b> hover = path &amp; forecast · click blue tile = move · click red foe = strike</span>
+  <span><b>Keys</b> WASD/arrows cursor · Enter confirm · Esc cancel · Tab inspect next · E end activation</span>
+  <span>Forest &amp; keeps grant cover · highland steadies aim · seize the <b style="color:#ffd678">War Banner</b> to win early</span>
+</footer>
+
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h2 id="ov-title">ASHEN BANNER</h2>
+    <div class="tag" id="ov-tag">Five heroes. Three maps. One banner to take back.</div>
+    <div id="ov-body"></div>
+    <div class="row" id="ov-buttons"></div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
